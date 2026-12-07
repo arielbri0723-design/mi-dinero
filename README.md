@@ -1,6 +1,8 @@
-# Mis Finanzas
+# Che Viru
 
 PWA de control de gastos personales. Funciona sin internet, sin backend y sin crear una cuenta: todo se guarda en el navegador.
+
+**Che Viru** significa “mi dinero” en guaraní.
 
 Demo: <https://arielbri0723-design.github.io/mi-dinero/>
 
@@ -69,7 +71,7 @@ icon-*.png      íconos
 tests/          prueba de humo con Playwright
 ```
 
-Al publicar cambios, sube la versión de `CACHE` en `sw.js` (`mi-dinero-v3`, `v4`, …). El HTML se pide primero a la red, así que las actualizaciones llegan al recargar; el service worker avisa cuando hay una versión nueva. Los usuarios que todavía tengan una versión anterior instalada recibirán la nueva en la próxima verificación del navegador; desde `v2`, cada apertura revisa `sw.js` y el HTML nuevo se sirve sin caché.
+Al publicar cambios, sube la versión de `CACHE` en `sw.js` (`mi-dinero-v5`, `v6`, …). El HTML se pide primero a la red, así que las actualizaciones llegan al recargar; el service worker avisa cuando hay una versión nueva. Los usuarios que todavía tengan una versión anterior instalada recibirán la nueva en la próxima verificación del navegador; desde `v2`, cada apertura revisa `sw.js` y el HTML nuevo se sirve sin caché.
 
 ### Prueba de humo
 

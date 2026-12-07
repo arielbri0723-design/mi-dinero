@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prueba de humo de Mis Finanzas.
+"""Prueba de humo de Che Viru.
 
 Levanta un servidor local, abre la app en Chrome con Playwright y verifica:
 - saldos iniciales, cuenta, efectivo, tarjeta y ajustes negativos;
