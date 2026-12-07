@@ -3,6 +3,7 @@
 
 Levanta un servidor local, abre la app en Chrome con Playwright y verifica:
 - saldos iniciales, cuenta, efectivo, tarjeta y ajustes negativos;
+- metas (editar, abonar, retirar y + Mes), categorías y menú móvil;
 - que un respaldo manipulado no ejecute HTML/JS;
 - que fusionar un respaldo no pise la clave ni la marca;
 - que el service worker entregue una versión nueva al recargar.
@@ -104,6 +105,13 @@ def main():
             page.evaluate("localStorage.clear()")
             page.reload(wait_until="networkidle")
 
+            assert page.locator("#onboarding").is_visible(), "La bienvenida aparece en la primera visita"
+            page.click("#btnOnboardingClose")
+            page.wait_for_timeout(120)
+            assert not page.locator("#onboarding").is_visible(), "La bienvenida se puede ocultar"
+            page.reload(wait_until="networkidle")
+            assert not page.locator("#onboarding").is_visible(), "La bienvenida no vuelve a aparecer"
+
             assert_eq(texto(page, "#kpiSaldo"), "₲0", "Saldo inicial en cero")
             assert_eq(texto(page, "#kpiEfectivo"), "₲0", "Efectivo inicial en cero")
             assert_eq(texto(page, "#kpiDeuda"), "₲0", "Deuda inicial en cero")
@@ -158,6 +166,52 @@ def main():
             page.fill("#monto", "-30")
             page.click("#btnSave")
             assert_eq(texto(page, "#kpiEfectivo"), "₲270", "El ajuste vuelve a su valor original")
+
+            # ---------- 1b. Metas y categorías ----------
+            page.fill("#goalName", "Fondo de emergencia")
+            page.fill("#goalTarget", "1200")
+            page.fill("#goalMonthly", "100")
+            page.click("#goalSubmit")
+            page.wait_for_timeout(120)
+            assert_eq(page.locator(".goal").count(), 1, "Meta creada")
+
+            page.click("[data-goal-edit]")
+            assert_eq(page.input_value("#goalName"), "Fondo de emergencia", "Editar carga el nombre de la meta")
+            page.fill("#goalName", "Fondo de emergencia 2")
+            page.fill("#goalTarget", "1500")
+            page.click("#goalSubmit")
+            page.wait_for_timeout(120)
+            assert_eq(page.locator(".goal").count(), 1, "Editar no duplica la meta")
+            assert "Fondo de emergencia 2" in texto(page, "#goalsList"), "Editar guarda el nombre nuevo"
+
+            page.fill("[data-goal-amount]", "100")
+            page.click("[data-goal-add]")
+            page.wait_for_timeout(120)
+            assert "₲100" in texto(page, ".goal .amt"), "Abonar suma a la meta"
+
+            page.fill("[data-goal-amount]", "500")
+            page.click("[data-goal-withdraw]")
+            page.wait_for_timeout(120)
+            assert "₲100" in texto(page, ".goal .amt"), "No se puede retirar más de lo ahorrado"
+
+            page.fill("[data-goal-amount]", "40")
+            page.click("[data-goal-withdraw]")
+            page.wait_for_timeout(120)
+            assert "₲60" in texto(page, ".goal .amt"), "Retirar resta de la meta"
+
+            page.click("[data-goal-mes]")
+            page.wait_for_timeout(150)
+            assert "₲180" in texto(page, ".goal .amt"), "+ Mes abona el balance del mes"
+            assert page.locator("[data-goal-mes]").is_disabled(), "+ Mes se bloquea tras abonar el mes"
+            assert "Ya abonaste este mes" in texto(page, ".goal"), "La meta avisa que ya se abonó este mes"
+
+            # La categoría se normaliza al guardar.
+            agregar(page, "gasto", 5, "cuenta", categoria="  super ")
+            guardado = json.loads(page.evaluate("localStorage.getItem('finanzas_movimientos_v1')"))
+            assert_eq(guardado[-1]["categoria"], "Supermercado", "La categoría se normaliza")
+            page.locator("#tbody tr", has_text="Supermercado").first.locator("button[data-del]").click()
+            page.wait_for_timeout(150)
+            assert_eq(page.locator("#tbody tr").count(), 7, "El gasto de prueba se elimina")
 
             page.reload(wait_until="networkidle")
             assert_eq(texto(page, "#kpiSaldo"), "₲1.250", "Los saldos persisten al recargar")
@@ -279,6 +333,16 @@ def main():
             ctx2 = browser.new_context(viewport={"width": 390, "height": 844})
             page2 = ctx2.new_page()
             page2.goto(url, wait_until="networkidle")
+
+            assert not page2.locator("#headerActions").is_visible(), "En móvil los ajustes arrancan cerrados"
+            page2.click("#btnMenu")
+            assert page2.locator("#headerActions").is_visible(), "El botón Ajustes abre el menú"
+            assert_eq(page2.get_attribute("#btnMenu", "aria-expanded"), "true", "El menú anuncia que está abierto")
+            page2.click("#btnLock")
+            page2.wait_for_timeout(120)
+            assert not page2.locator("#headerActions").is_visible(), "El menú se cierra al elegir una opción"
+            assert page2.locator("#lockPanel").is_visible(), "La opción elegida se abre"
+
             page2.evaluate("navigator.serviceWorker.ready.then(() => true)")
             page2.reload(wait_until="networkidle")
             page2.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
@@ -305,7 +369,7 @@ def main():
 
             browser.close()
 
-        print("OK: saldos, ajustes, tarjeta, respaldos, XSS, fusión y service worker.")
+        print("OK: saldos, metas, categorías, menú móvil, respaldos, XSS, fusión y service worker.")
     finally:
         server.shutdown()
         server.server_close()

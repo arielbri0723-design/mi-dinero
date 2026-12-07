@@ -1,5 +1,5 @@
 /* Service worker de Mis Finanzas: guarda la app en el celular para que abra sin internet. */
-var CACHE = "mi-dinero-v2";
+var CACHE = "mi-dinero-v3";
 var ARCHIVOS = [
   "./",
   "./index.html",

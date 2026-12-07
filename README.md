@@ -11,6 +11,8 @@ Demo: <https://arielbri0723-design.github.io/mi-dinero/>
 - Permite cargar **saldos iniciales** sin contarlos como ingreso.
 - Calcula semana actual, mes actual y mes anterior, con gráficos y categorías.
 - Presupuesto semanal de efectivo, metas de ahorro, respaldo JSON, exportación CSV y bloqueo de pantalla.
+- Metas con abono, retiro, edición y un solo abono automático por mes.
+- Categorías normalizadas para que "comida", "Comida" y " comida " sumen juntas.
 - Se puede instalar como app y abrir offline.
 
 ## Cómo se usa
@@ -20,6 +22,8 @@ Demo: <https://arielbri0723-design.github.io/mi-dinero/>
 3. Registra tus movimientos. Para un gasto con tarjeta usa **Gasto → Tarjeta de crédito**; la deuda sube y la cuenta no baja.
 4. Cuando pagues la tarjeta, registra **Pago de tarjeta** desde la cuenta o el efectivo.
 5. Haz un **Respaldo JSON** seguido. Es la única copia si se borran los datos del navegador.
+
+En el celular, los botones de respaldo, marca y borrado se agrupan en **Ajustes** para no ocupar media pantalla.
 
 ## Modelo de saldos
 
@@ -65,7 +69,7 @@ icon-*.png      íconos
 tests/          prueba de humo con Playwright
 ```
 
-Al publicar cambios, sube la versión de `CACHE` en `sw.js` (`mi-dinero-v2`, `v3`, …). El HTML se pide primero a la red, así que las actualizaciones llegan al recargar; el service worker avisa cuando hay una versión nueva. Los usuarios que todavía tengan la versión `v1` instalada recibirán `v2` en la próxima verificación del navegador; desde `v2`, cada apertura revisa `sw.js` y el HTML nuevo se sirve sin caché.
+Al publicar cambios, sube la versión de `CACHE` en `sw.js` (`mi-dinero-v3`, `v4`, …). El HTML se pide primero a la red, así que las actualizaciones llegan al recargar; el service worker avisa cuando hay una versión nueva. Los usuarios que todavía tengan una versión anterior instalada recibirán la nueva en la próxima verificación del navegador; desde `v2`, cada apertura revisa `sw.js` y el HTML nuevo se sirve sin caché.
 
 ### Prueba de humo
 
@@ -77,7 +81,7 @@ python -m playwright install chrome
 python tests/smoke.py
 ```
 
-La prueba levanta un servidor local, carga la app en un navegador aislado y verifica saldos, ajustes negativos, tarjeta, restauración de un respaldo manipulado, fusión sin pisar la clave y actualización del service worker. En GitHub Actions corre con el Chromium de Playwright; en local usa Chrome por defecto. Si no tienes Chrome, ejecuta `PW_CHANNEL= python tests/smoke.py` después de `python -m playwright install chromium`.
+La prueba levanta un servidor local, carga la app en un navegador aislado y verifica saldos, ajustes negativos, tarjeta, metas (editar, abonar, retirar y + Mes), categorías normalizadas, restauración de un respaldo manipulado, fusión sin pisar la clave, menú móvil y actualización del service worker. En GitHub Actions corre con el Chromium de Playwright; en local usa Chrome por defecto. Si no tienes Chrome, ejecuta `PW_CHANNEL= python tests/smoke.py` después de `python -m playwright install chromium`.
 
 ## Pendientes conocidos
 
@@ -85,4 +89,4 @@ La prueba levanta un servidor local, carga la app en un navegador aislado y veri
 - Cifrado real de datos y auto-bloqueo.
 - Movimientos recurrentes, presupuesto por categoría e importación CSV del banco.
 - Sincronización multidispositivo.
-- Más casos de prueba (metas, edición masiva, importación CSV).
+- Edición masiva e importación CSV.
