@@ -7,12 +7,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mi Dinero">
-<meta name="description" content="Control de ingresos, retiros y gastos por semana y por mes. Funciona sin internet.">
+<meta name="apple-mobile-web-app-title" content="Che Viru">
+<meta name="description" content="Che Viru: control de ingresos, retiros y gastos por semana y por mes. Funciona sin internet.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Mis Finanzas · Control de gastos semanal y mensual</title>
+<title>Che Viru · Control de gastos semanal y mensual</title>
 <style>
   :root {
     --bg: #0f1420;
@@ -224,9 +224,9 @@
 <div class="wrap">
   <header>
     <div style="display:flex; align-items:center; gap:12px;">
-      <div class="logo" id="logoBox">MF</div>
+      <div class="logo" id="logoBox">CV</div>
       <div>
-        <h1><span id="appName">Mis Finanzas</span> <span class="dot">·</span> <span id="appTagline">control semanal y mensual</span></h1>
+        <h1><span id="appName">Che Viru</span> <span class="dot">·</span> <span id="appTagline">tu plata clara</span></h1>
         <div class="sub" id="todayLabel"></div>
       </div>
     </div>
@@ -245,7 +245,7 @@
   </header>
 
   <section class="card onboarding hidden" id="onboarding">
-    <h2>Bienvenido a Mis Finanzas</h2>
+    <h2>Bienvenido a Che Viru</h2>
     <ol>
       <li><b>Carga tus saldos iniciales</b> para que la app coincida con tu banco y tu efectivo.</li>
       <li><b>Registra cada movimiento</b>: ingreso, gasto, retiro o pago de tarjeta.</li>
@@ -281,17 +281,17 @@
     <div class="row2">
       <div class="field">
         <label for="brandName">Nombre de la app</label>
-        <input type="text" id="brandName" maxlength="40" placeholder="Mis Finanzas">
+        <input type="text" id="brandName" maxlength="40" placeholder="Che Viru">
       </div>
       <div class="field">
         <label for="brandTagline">Lema / subtítulo</label>
-        <input type="text" id="brandTagline" maxlength="60" placeholder="control semanal y mensual">
+        <input type="text" id="brandTagline" maxlength="60" placeholder="tu plata clara">
       </div>
     </div>
     <div class="row2">
       <div class="field">
-        <label for="brandLogo">Logo (texto corto, ej. MF)</label>
-        <input type="text" id="brandLogo" maxlength="4" placeholder="MF">
+        <label for="brandLogo">Logo (texto corto, ej. CV)</label>
+        <input type="text" id="brandLogo" maxlength="4" placeholder="CV">
       </div>
       <div class="field">
         <label for="brandColor">Color principal</label>
@@ -578,7 +578,7 @@
 
 <div class="lock-screen hidden" id="lockScreen">
   <div class="lock-box">
-    <div class="logo" id="lockLogo">MF</div>
+    <div class="logo" id="lockLogo">CV</div>
     <h2 id="lockTitle">App protegida</h2>
     <p id="lockSub">Escribe tu clave para ver tus datos.</p>
     <form id="lockForm">
@@ -602,9 +602,9 @@
   var currentView = "mes";
 
   var MARCA_DEFAULT = {
-    nombre: "Mis Finanzas",
-    lema: "control semanal y mensual",
-    logo: "MF",
+    nombre: "Che Viru",
+    lema: "tu plata clara",
+    logo: "CV",
     color: "#2ecc8f",
     acento: "#4d8dff",
     moneda: "₲",
