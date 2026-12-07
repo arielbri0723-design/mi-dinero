@@ -77,6 +77,7 @@
   .pos { color: var(--green); } .neg { color: var(--red); } .amber { color: var(--amber); }
 
   .grid { display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
+  .grid > * { min-width: 0; }
   @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -176,6 +177,7 @@
   .onboarding b { color: var(--text); }
 
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .charts > * { min-width: 0; }
   @media (max-width: 760px) { .charts { grid-template-columns: 1fr; } }
   .charts h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
   .chart-box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 6px; }

@@ -367,6 +367,12 @@ def main():
             assert_eq(texto(page2, "#kpiSaldo"), "-₲10", "La app permite registrar movimientos offline")
             ctx2.set_offline(False)
 
+            # La tabla no debe empujar la página en anchos intermedios.
+            page.set_viewport_size({"width": 1000, "height": 800})
+            page.wait_for_timeout(200)
+            overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            assert_eq(overflow, 0, "Sin overflow horizontal en tablet")
+
             browser.close()
 
         print("OK: saldos, metas, categorías, menú móvil, respaldos, XSS, fusión y service worker.")
