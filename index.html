@@ -104,6 +104,7 @@
   .b-retiro { background: rgba(245,185,66,.15); color: var(--amber); }
   .b-gasto { background: rgba(255,95,109,.15); color: var(--red); }
   .b-ajuste { background: rgba(77,141,255,.15); color: var(--blue); }
+  .b-pago_tarjeta { background: rgba(77,141,255,.15); color: var(--blue); }
   .detail { color: var(--muted); font-size: 12px; margin-top: 2px; }
   .empty { text-align: center; color: var(--muted); padding: 34px 10px; font-size: 14px; }
   .table-scroll { overflow-x: auto; }
@@ -213,7 +214,7 @@
       </div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn" id="btnLock">Contraseña</button>
+      <button class="btn" id="btnLock">Bloqueo</button>
       <button class="btn" id="btnBackup">Respaldo JSON</button>
       <button class="btn hidden warn-btn" id="btnBackupWarn" title="Han pasado más de 7 días desde tu último respaldo">Hacer respaldo</button>
       <button class="btn" id="btnRestore">Restaurar</button>
@@ -221,27 +222,27 @@
       <button class="btn" id="btnExport">Exportar CSV</button>
       <button class="btn" id="btnBrand">Marca</button>
       <button class="btn hidden" id="btnInstall" title="Instalar la app en este dispositivo">Instalar app</button>
-      <button class="btn danger" id="btnReset">Borrar todo</button>
+      <button class="btn danger" id="btnReset">Borrar movimientos</button>
     </div>
   </header>
 
   <div class="card hidden" id="lockPanel" style="margin-bottom:16px;">
-    <h2>Contraseña de acceso</h2>
+    <h2>Bloqueo de pantalla</h2>
     <div class="row2">
       <div class="field">
-        <label for="lockPass">Contraseña (mínimo 4 caracteres)</label>
+        <label for="lockPass">Clave de bloqueo (mínimo 6 caracteres)</label>
         <input type="password" id="lockPass" maxlength="60" placeholder="••••••">
       </div>
       <div class="field">
-        <label for="lockPass2">Repetir contraseña</label>
+        <label for="lockPass2">Repetir clave</label>
         <input type="password" id="lockPass2" maxlength="60" placeholder="••••••">
       </div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn primary" id="btnLockSave">Activar contraseña</button>
-      <button class="btn danger" id="btnLockRemove">Quitar contraseña</button>
+      <button class="btn primary" id="btnLockSave">Activar bloqueo</button>
+      <button class="btn danger" id="btnLockRemove">Quitar bloqueo</button>
     </div>
-    <div class="footnote">La contraseña protege la app en este navegador. Si la olvidas, tus datos siguen guardados pero no podrás abrirlos: guarda siempre un respaldo JSON.</div>
+    <div class="footnote">Este bloqueo oculta la app, pero no cifra los datos: quedan guardados en el localStorage de este navegador. Si olvidas la clave, tus datos siguen ahí pero no podrás abrirlos: guarda siempre un respaldo JSON.</div>
   </div>
 
   <div class="card hidden" id="brandPanel" style="margin-bottom:16px;">
@@ -313,12 +314,17 @@
     <div class="kpi">
       <div class="label">Saldo en cuenta</div>
       <div class="value" id="kpiSaldo">₲0</div>
-      <div class="hint">Ingresos − gastos − retiros</div>
+      <div class="hint">Inicial + ingresos − gastos de cuenta − retiros − pagos</div>
     </div>
     <div class="kpi">
       <div class="label">Efectivo en mano</div>
       <div class="value amber" id="kpiEfectivo">₲0</div>
-      <div class="hint">Retiros − gastos en efectivo</div>
+      <div class="hint">Inicial + retiros + ingresos en efectivo − gastos y pagos</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Deuda tarjeta</div>
+      <div class="value" id="kpiDeuda">₲0</div>
+      <div class="hint">Consumos con crédito − pagos</div>
     </div>
     <div class="kpi">
       <div class="label">Ingresos del mes</div>
@@ -353,6 +359,7 @@
                 <option value="ingreso">Ingreso</option>
                 <option value="retiro">Retiro de efectivo</option>
                 <option value="gasto">Gasto</option>
+                <option value="pago_tarjeta">Pago de tarjeta</option>
                 <option value="ajuste">Ajuste de saldo</option>
               </select>
             </div>
@@ -362,7 +369,7 @@
               <label for="monto">Monto</label>
               <input type="text" id="monto" inputmode="numeric" autocomplete="off" placeholder="0" required>
             </div>
-            <div class="field">
+            <div class="field" id="metodoField">
               <label for="metodo">Forma de pago</label>
               <select id="metodo">
                 <option value="cuenta">Cuenta / débito</option>
@@ -370,6 +377,13 @@
                 <option value="credito">Tarjeta de crédito</option>
               </select>
             </div>
+          </div>
+          <div class="field hidden" id="destinoField">
+            <label for="destino">Aplica a</label>
+            <select id="destino">
+              <option value="cuenta">Cuenta / banco</option>
+              <option value="efectivo">Efectivo en mano</option>
+            </select>
           </div>
           <div class="field">
             <label for="categoria">Categoría</label>
@@ -397,6 +411,24 @@
           </div>
         </form>
         <div class="footnote">Los datos se guardan en este navegador (localStorage). Usa "Exportar CSV" para respaldar.</div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Saldos iniciales</h2>
+        <p class="footnote" style="margin-top:0">Punto de partida para que los saldos coincidan con tu banco y tu efectivo. No cuentan como ingreso.</p>
+        <form id="initialForm">
+          <div class="row2">
+            <div class="field">
+              <label for="initialCuenta">Cuenta / banco</label>
+              <input type="text" id="initialCuenta" inputmode="numeric" autocomplete="off" placeholder="0">
+            </div>
+            <div class="field">
+              <label for="initialEfectivo">Efectivo en mano</label>
+              <input type="text" id="initialEfectivo" inputmode="numeric" autocomplete="off" placeholder="0">
+            </div>
+          </div>
+          <button type="submit" class="btn primary" style="width:100%">Guardar saldos iniciales</button>
+        </form>
       </div>
 
       <div class="card cash-card" style="margin-bottom:16px;">
@@ -482,20 +514,22 @@
           <option value="ingreso">Ingresos</option>
           <option value="retiro">Retiros</option>
           <option value="gasto">Gastos</option>
+          <option value="pago_tarjeta">Pagos de tarjeta</option>
           <option value="ajuste">Ajustes</option>
         </select>
       </div>
 
       <div class="table-scroll">
         <table>
+          <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Tipo</th>
-              <th>Categoría / detalle</th>
-              <th>Pago</th>
-              <th class="num">Monto</th>
-              <th class="num">Saldo</th>
-              <th></th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Categoría / detalle</th>
+              <th scope="col">Pago</th>
+              <th scope="col" class="num">Monto</th>
+              <th scope="col" class="num">Saldo</th>
+              <th scope="col"><span class="hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -512,9 +546,9 @@
   <div class="lock-box">
     <div class="logo" id="lockLogo">MF</div>
     <h2 id="lockTitle">App protegida</h2>
-    <p id="lockSub">Escribe tu contraseña para ver tus datos.</p>
+    <p id="lockSub">Escribe tu clave para ver tus datos.</p>
     <form id="lockForm">
-      <input type="password" id="lockInput" maxlength="60" placeholder="Contraseña" autocomplete="current-password">
+      <input type="password" id="lockInput" maxlength="60" placeholder="Clave" autocomplete="current-password">
       <button type="submit" class="btn primary" style="width:100%; margin-top:10px;">Entrar</button>
     </form>
     <div class="lock-err" id="lockErr"></div>
@@ -528,7 +562,7 @@
   var STORAGE_KEY = "finanzas_movimientos_v1";
   var SETTINGS_KEY = "finanzas_ajustes_v1";
   var movimientos = [];
-  var ajustes = { marca: null, presupuestoEfectivo: null, inicioSemana: 1, metas: [], ultimoRespaldo: null, clave: null };
+  var ajustes = { marca: null, presupuestoEfectivo: null, inicioSemana: 1, metas: [], ultimoRespaldo: null, clave: null, saldoInicialCuenta: 0, saldoInicialEfectivo: 0 };
   var editingId = null;
   var currentView = "mes";
 
@@ -544,7 +578,7 @@
   };
   var marca = Object.assign({}, MARCA_DEFAULT);
 
-  var TIPO_LABEL = { ingreso: "Ingreso", retiro: "Retiro", gasto: "Gasto", ajuste: "Ajuste" };
+  var TIPO_LABEL = { ingreso: "Ingreso", retiro: "Retiro", gasto: "Gasto", pago_tarjeta: "Pago tarjeta", ajuste: "Ajuste" };
   var METODO_LABEL = { cuenta: "Cuenta", efectivo: "Efectivo", credito: "Crédito" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -557,7 +591,7 @@
     if (dec === 0) abs = Math.round(abs);
     var parts = abs.toFixed(dec).split(".");
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, marca.miles);
-    return sign + marca.moneda + parts.join(marca.miles === "," ? "." : ",");
+    return sign + escapeHtml(marca.moneda) + parts.join(marca.miles === "," ? "." : ",");
   }
 
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
@@ -576,28 +610,121 @@
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
+  function redondear(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+  function idSeguro(s) {
+    return typeof s === "string" && /^[a-z0-9]{1,40}$/.test(s) ? s : uid();
+  }
+
+  function fechaValida(s) {
+    if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var p = s.split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return d.getFullYear() === Number(p[0]) && d.getMonth() === Number(p[1]) - 1 && d.getDate() === Number(p[2]);
+  }
+
+  function normalizarMovimiento(m) {
+    if (!m || typeof m !== "object") return null;
+    var tipo = TIPO_LABEL[m.tipo] ? m.tipo : null;
+    if (!tipo) return null;
+    if (!fechaValida(m.fecha)) return null;
+    var monto = Number(m.monto);
+    if (!isFinite(monto) || monto === 0) return null;
+    if (tipo !== "ajuste") monto = Math.abs(monto);
+    var metodo = METODO_LABEL[m.metodo] ? m.metodo : "cuenta";
+    if (tipo === "retiro") metodo = "cuenta";
+    if (tipo === "ingreso" && metodo === "credito") metodo = "cuenta";
+    if (tipo === "pago_tarjeta" && metodo === "credito") metodo = "cuenta";
+    return {
+      id: idSeguro(m.id),
+      creado: Number(m.creado) || Date.now(),
+      fecha: m.fecha,
+      tipo: tipo,
+      monto: redondear(monto),
+      metodo: metodo,
+      destino: m.destino === "efectivo" ? "efectivo" : "cuenta",
+      categoria: typeof m.categoria === "string" ? m.categoria.slice(0, 80) : "",
+      detalle: typeof m.detalle === "string" ? m.detalle.slice(0, 300) : ""
+    };
+  }
+
+  function normalizarMeta(g) {
+    if (!g || typeof g !== "object") return null;
+    var nombre = String(g.nombre == null ? "" : g.nombre).trim().slice(0, 40);
+    var objetivo = Number(g.objetivo);
+    if (!nombre || !isFinite(objetivo) || objetivo <= 0) return null;
+    var mensual = Number(g.mensual);
+    var ahorrado = Number(g.ahorrado);
+    return {
+      id: idSeguro(g.id),
+      nombre: nombre,
+      objetivo: redondear(objetivo),
+      mensual: isFinite(mensual) && mensual > 0 ? redondear(mensual) : 0,
+      ahorrado: isFinite(ahorrado) && ahorrado > 0 ? redondear(ahorrado) : 0
+    };
+  }
+
+  function marcaSegura(obj) {
+    var base = Object.assign({}, MARCA_DEFAULT, obj || {});
+    var hex = /^#[0-9a-fA-F]{6}$/;
+    var moneda = String(base.moneda == null ? "" : base.moneda).trim();
+    if (!/^[^<>&"'\s]{1,4}$/.test(moneda)) moneda = MARCA_DEFAULT.moneda;
+    return {
+      nombre: String(base.nombre || "").trim().slice(0, 40) || MARCA_DEFAULT.nombre,
+      lema: String(base.lema || "").trim().slice(0, 60) || MARCA_DEFAULT.lema,
+      logo: String(base.logo || "").trim().slice(0, 4).toUpperCase() || MARCA_DEFAULT.logo,
+      color: hex.test(base.color) ? base.color : MARCA_DEFAULT.color,
+      acento: hex.test(base.acento) ? base.acento : MARCA_DEFAULT.acento,
+      moneda: moneda,
+      decimales: Number(base.decimales) === 2 ? 2 : 0,
+      miles: base.miles === "," || base.miles === " " ? base.miles : "."
+    };
+  }
+
+  function normalizarMovimientos(lista) {
+    var vistos = {};
+    return (Array.isArray(lista) ? lista : []).map(normalizarMovimiento).filter(Boolean).map(function (m) {
+      while (vistos[m.id]) m.id = uid();
+      vistos[m.id] = true;
+      return m;
+    });
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      movimientos = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(movimientos)) movimientos = [];
+      movimientos = normalizarMovimientos(raw ? JSON.parse(raw) : []);
     } catch (e) { movimientos = []; }
     try {
       var rawSet = localStorage.getItem(SETTINGS_KEY);
       if (rawSet) {
         var s = JSON.parse(rawSet) || {};
         if (s.marca) ajustes.marca = s.marca;
-        if (typeof s.presupuestoEfectivo === "number") ajustes.presupuestoEfectivo = s.presupuestoEfectivo;
-        if (typeof s.inicioSemana === "number") ajustes.inicioSemana = s.inicioSemana;
-        if (Array.isArray(s.metas)) ajustes.metas = s.metas;
+        if (typeof s.presupuestoEfectivo === "number" && isFinite(s.presupuestoEfectivo) && s.presupuestoEfectivo > 0) {
+          ajustes.presupuestoEfectivo = redondear(s.presupuestoEfectivo);
+        }
+        if (typeof s.inicioSemana === "number" && s.inicioSemana >= 0 && s.inicioSemana <= 6) {
+          ajustes.inicioSemana = Math.floor(s.inicioSemana);
+        }
+        if (Array.isArray(s.metas)) ajustes.metas = s.metas.map(normalizarMeta).filter(Boolean);
         if (typeof s.ultimoRespaldo === "string") ajustes.ultimoRespaldo = s.ultimoRespaldo;
-        if (s.clave && typeof s.clave.hash === "string") ajustes.clave = s.clave;
+        if (s.clave && typeof s.clave.sal === "string" && typeof s.clave.hash === "string") {
+          ajustes.clave = { sal: s.clave.sal, hash: s.clave.hash };
+        }
+        if (typeof s.saldoInicialCuenta === "number" && isFinite(s.saldoInicialCuenta)) {
+          ajustes.saldoInicialCuenta = redondear(s.saldoInicialCuenta);
+        }
+        if (typeof s.saldoInicialEfectivo === "number" && isFinite(s.saldoInicialEfectivo)) {
+          ajustes.saldoInicialEfectivo = redondear(s.saldoInicialEfectivo);
+        }
       }
     } catch (e) { /* ajustes por defecto */ }
-    marca = Object.assign({}, MARCA_DEFAULT, ajustes.marca || {});
+    marca = marcaSegura(ajustes.marca);
+    ajustes.marca = marca;
   }
 
   function save() {
+    movimientos = normalizarMovimientos(movimientos);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(movimientos)); }
     catch (e) { toast("No se pudo guardar en el navegador"); }
   }
@@ -694,7 +821,7 @@
     var nombre = $("brandName").value.trim() || MARCA_DEFAULT.nombre;
     var lema = $("brandTagline").value.trim() || MARCA_DEFAULT.lema;
     var logo = ($("brandLogo").value.trim() || MARCA_DEFAULT.logo).toUpperCase();
-    marca = {
+    marca = marcaSegura({
       nombre: nombre,
       lema: lema,
       logo: logo,
@@ -703,7 +830,7 @@
       moneda: $("brandCurrency").value,
       decimales: Number($("brandDecimals").value) === 0 ? 0 : 2,
       miles: $("brandThousands").value || "."
-    };
+    });
     ajustes.marca = marca;
     saveSettings();
     aplicarMarca();
@@ -720,19 +847,30 @@
   // Efecto de un movimiento sobre el saldo de la cuenta
   function efectoSaldo(m) {
     var v = Number(m.monto) || 0;
-    if (m.tipo === "ingreso") return v;
+    if (m.tipo === "ingreso") return m.metodo === "efectivo" ? 0 : v;
     if (m.tipo === "retiro") return -v;
-    if (m.tipo === "gasto") return m.metodo === "efectivo" ? 0 : -v;
-    if (m.tipo === "ajuste") return v; // puede ser positivo o negativo
+    if (m.tipo === "gasto") return (m.metodo === "efectivo" || m.metodo === "credito") ? 0 : -v;
+    if (m.tipo === "ajuste") return m.destino === "efectivo" ? 0 : v; // puede ser positivo o negativo
+    if (m.tipo === "pago_tarjeta") return m.metodo === "cuenta" ? -v : 0;
     return 0;
   }
 
   // Efecto sobre el efectivo en mano
   function efectoEfectivo(m) {
     var v = Number(m.monto) || 0;
+    if (m.tipo === "ingreso") return m.metodo === "efectivo" ? v : 0;
     if (m.tipo === "retiro") return v;
-    if (m.tipo === "gasto" && m.metodo === "efectivo") return -v;
-    if (m.tipo === "ajuste") return v;
+    if (m.tipo === "gasto") return m.metodo === "efectivo" ? -v : 0;
+    if (m.tipo === "ajuste") return m.destino === "efectivo" ? v : 0;
+    if (m.tipo === "pago_tarjeta") return m.metodo === "efectivo" ? -v : 0;
+    return 0;
+  }
+
+  // Deuda de tarjeta: consumos con crédito menos pagos
+  function efectoDeuda(m) {
+    var v = Number(m.monto) || 0;
+    if (m.tipo === "gasto" && m.metodo === "credito") return v;
+    if (m.tipo === "pago_tarjeta") return -v;
     return 0;
   }
 
@@ -744,11 +882,17 @@
   }
 
   function saldoTotal() {
-    return movimientos.reduce(function (s, m) { return s + efectoSaldo(m); }, 0);
+    return (Number(ajustes.saldoInicialCuenta) || 0) +
+      movimientos.reduce(function (s, m) { return s + efectoSaldo(m); }, 0);
   }
 
   function efectivoTotal() {
-    return movimientos.reduce(function (s, m) { return s + efectoEfectivo(m); }, 0);
+    return (Number(ajustes.saldoInicialEfectivo) || 0) +
+      movimientos.reduce(function (s, m) { return s + efectoEfectivo(m); }, 0);
+  }
+
+  function deudaTotal() {
+    return movimientos.reduce(function (s, m) { return s + efectoDeuda(m); }, 0);
   }
 
   function rangoSemana(ref) {
@@ -798,10 +942,14 @@
 
     var saldo = saldoTotal();
     var ef = efectivoTotal();
+    var deuda = deudaTotal();
 
     $("kpiSaldo").textContent = money(saldo);
     $("kpiSaldo").className = "value " + (saldo >= 0 ? "pos" : "neg");
     $("kpiEfectivo").textContent = money(ef);
+    $("kpiEfectivo").className = "value " + (ef >= 0 ? "amber" : "neg");
+    $("kpiDeuda").textContent = money(deuda);
+    $("kpiDeuda").className = "value " + (deuda > 0 ? "neg" : "pos");
     $("kpiIngMes").textContent = money(ing);
     $("kpiGasMes").textContent = money(gas);
     $("kpiBalMes").textContent = money(bal);
@@ -838,6 +986,7 @@
       var ing = sumar(lista, "ingreso");
       var gas = sumar(lista, "gasto");
       var ret = sumar(lista, "retiro");
+      var pag = sumar(lista, "pago_tarjeta");
       var bal = balancePeriodo(lista);
       var efGas = lista.filter(function (m) { return m.tipo === "gasto" && m.metodo === "efectivo"; })
         .reduce(function (s, m) { return s + Number(m.monto); }, 0);
@@ -846,6 +995,7 @@
         '<div class="line"><span>Ingresos</span><span class="pos">' + money(ing) + '</span></div>' +
         '<div class="line"><span>Gastos</span><span class="neg">' + money(gas) + '</span></div>' +
         '<div class="line"><span>Retiros a efectivo</span><span class="amber">' + money(ret) + '</span></div>' +
+        '<div class="line"><span>Pagos de tarjeta</span><span class="amber">' + money(pag) + '</span></div>' +
         '<div class="line"><span>Gastos pagados en efectivo</span><span class="amber">' + money(efGas) + '</span></div>' +
         '<div class="line total"><span>Balance</span><span class="' + (bal >= 0 ? "pos" : "neg") + '">' + money(bal) + '</span></div>' +
         '</div>';
@@ -872,7 +1022,9 @@
     var retirado = sumar(enSemana, "retiro");
     var gastado = enSemana.filter(function (m) { return m.tipo === "gasto" && m.metodo === "efectivo"; })
       .reduce(function (s, m) { return s + Number(m.monto); }, 0);
-    var disponible = retirado - gastado;
+    var pagosEfectivo = enSemana.filter(function (m) { return m.tipo === "pago_tarjeta" && m.metodo === "efectivo"; })
+      .reduce(function (s, m) { return s + Number(m.monto); }, 0);
+    var disponible = retirado - gastado - pagosEfectivo;
     var enMano = efectivoTotal();
 
     var alerta = $("cashAlert");
@@ -881,22 +1033,24 @@
     if (presupuesto === null || presupuesto <= 0) {
       $("cashLeft").textContent = money(disponible);
       $("cashLeft").className = "big amber";
-      $("cashMeta").innerHTML = "Disponible esta semana (retiros − gastos en efectivo). Configura un presupuesto para ver cuánto te queda.";
+      $("cashMeta").innerHTML = "Disponible esta semana (retiros − gastos y pagos en efectivo). Configura un presupuesto para ver cuánto te queda.";
       bar.style.width = "0%";
       alerta.innerHTML = "";
       return;
     }
 
-    var restante = presupuesto - gastado;
-    var pct = Math.min(100, (gastado / presupuesto) * 100);
+    var gastadoEfectivo = gastado + pagosEfectivo;
+    var restante = presupuesto - gastadoEfectivo;
+    var pct = Math.min(100, (gastadoEfectivo / presupuesto) * 100);
     var diasRestantes = Math.max(0, Math.round((parseISO(sem.fin) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000) + 1);
     var porDia = restante > 0 ? restante / Math.max(1, diasRestantes) : 0;
 
     $("cashLeft").textContent = money(restante);
     $("cashLeft").className = "big " + (restante < 0 ? "neg" : restante <= presupuesto * 0.2 ? "amber" : "pos");
-    $("cashMeta").innerHTML = "Gastado <b>" + money(gastado) + "</b> de <b>" + money(presupuesto) + "</b> · " +
+    $("cashMeta").innerHTML = "Gastado <b>" + money(gastadoEfectivo) + "</b> de <b>" + money(presupuesto) + "</b> · " +
       "quedan <b>" + diasRestantes + "</b> día" + (diasRestantes === 1 ? "" : "s") +
       (restante > 0 ? " · puedes gastar <b>" + money(porDia) + "</b> al día" : "") +
+      (pagosEfectivo > 0 ? "<br>Incluye pagos de tarjeta en efectivo: <b>" + money(pagosEfectivo) + "</b>" : "") +
       "<br>Efectivo en mano total: <b>" + money(enMano) + "</b>";
 
     bar.style.width = pct.toFixed(1) + "%";
@@ -904,6 +1058,8 @@
 
     if (restante < 0) {
       alerta.innerHTML = '<div class="cash-alert bad">Te pasaste del presupuesto semanal por ' + money(-restante) + '. Reduce gastos en efectivo hasta el ' + fmtFecha(sem.fin) + '.</div>';
+    } else if (enMano < restante) {
+      alerta.innerHTML = '<div class="cash-alert warn">Te queda presupuesto, pero solo tienes <b>' + money(enMano) + '</b> en efectivo. Retira antes de seguir gastando.</div>';
     } else if (pct >= 80) {
       alerta.innerHTML = '<div class="cash-alert warn">Ya usaste el ' + pct.toFixed(0) + '% de tu presupuesto de efectivo. Te quedan ' + money(restante) + ' para ' + diasRestantes + ' día' + (diasRestantes === 1 ? "" : "s") + '.</div>';
     } else {
@@ -961,7 +1117,7 @@
     });
 
     // Saldo acumulado hasta cada movimiento (sobre todo el historial)
-    var acum = 0;
+    var acum = Number(ajustes.saldoInicialCuenta) || 0;
     var saldos = {};
     ordenados().forEach(function (m) {
       acum += efectoSaldo(m);
@@ -977,21 +1133,24 @@
     $("empty").classList.add("hidden");
 
     tbody.innerHTML = lista.slice().reverse().map(function (m) {
-      var signo = (m.tipo === "ingreso" || m.tipo === "ajuste") ? "+" : (m.tipo === "gasto" || m.tipo === "retiro") ? "−" : "";
-      var cls = m.tipo === "ingreso" ? "pos" : m.tipo === "gasto" ? "neg" : "amber";
+      var monto = Number(m.monto) || 0;
+      var signo = monto < 0 ? "−" : (m.tipo === "ingreso" || m.tipo === "ajuste") ? "+" : "−";
+      var cls = m.tipo === "ingreso" ? "pos" : (m.tipo === "gasto" || monto < 0) ? "neg" : "amber";
       var cat = m.categoria ? escapeHtml(m.categoria) : "<span style='color:var(--muted)'>—</span>";
       var det = m.detalle ? '<div class="detail">' + escapeHtml(m.detalle) + '</div>' : "";
-      var met = m.tipo === "ingreso" || m.tipo === "ajuste" ? "—" : (METODO_LABEL[m.metodo] || "—");
+      var met = m.tipo === "ingreso" ? (m.metodo === "efectivo" ? "Efectivo" : "—")
+        : (m.tipo === "ajuste" ? (m.destino === "efectivo" ? "Efectivo" : "Cuenta")
+        : (METODO_LABEL[m.metodo] || "—"));
       return "<tr>" +
         "<td>" + fmtFecha(m.fecha) + "</td>" +
         '<td><span class="badge b-' + m.tipo + '">' + TIPO_LABEL[m.tipo] + "</span></td>" +
         "<td>" + cat + det + "</td>" +
         "<td>" + met + "</td>" +
-        '<td class="num ' + cls + '">' + signo + money(m.monto) + "</td>" +
+        '<td class="num ' + cls + '">' + signo + money(Math.abs(monto)) + "</td>" +
         '<td class="num" style="color:var(--muted)">' + money(saldos[m.id]) + "</td>" +
         '<td class="num" style="white-space:nowrap">' +
-          '<button class="btn small" data-edit="' + m.id + '">Editar</button> ' +
-          '<button class="btn small danger" data-del="' + m.id + '">✕</button>' +
+          '<button class="btn small" data-edit="' + escapeHtml(m.id) + '">Editar</button> ' +
+          '<button class="btn small danger" data-del="' + escapeHtml(m.id) + '">✕</button>' +
         "</td>" +
         "</tr>";
     }).join("");
@@ -1032,10 +1191,10 @@
         '<div class="bar"><div style="width:' + pct.toFixed(1) + '%; background:' + color + ';"></div></div>' +
         '<div class="meta"><span>' + pct.toFixed(0) + '%</span><span>' + estado + '</span></div>' +
         '<div class="actions">' +
-          '<input type="text" inputmode="numeric" autocomplete="off" placeholder="Monto a abonar" data-goal-amount="' + g.id + '">' +
-          '<button class="btn small primary" data-goal-add="' + g.id + '">Abonar</button>' +
-          '<button class="btn small" data-goal-mes="' + g.id + '" title="Abonar el ahorro del mes (' + money(ahorroMes) + ')">+ Mes</button>' +
-          '<button class="btn small danger" data-goal-del="' + g.id + '">✕</button>' +
+          '<input type="text" inputmode="numeric" autocomplete="off" placeholder="Monto a abonar" data-goal-amount="' + escapeHtml(g.id) + '">' +
+          '<button class="btn small primary" data-goal-add="' + escapeHtml(g.id) + '">Abonar</button>' +
+          '<button class="btn small" data-goal-mes="' + escapeHtml(g.id) + '" title="Abonar el ahorro del mes (' + money(ahorroMes) + ')">+ Mes</button>' +
+          '<button class="btn small danger" data-goal-del="' + escapeHtml(g.id) + '">✕</button>' +
         '</div>' +
         '</div>';
     }).join("");
@@ -1171,7 +1330,7 @@
     if (!ajustes.clave) { desbloquear(); return; }
     $("lockLogo").textContent = marca.logo;
     $("lockTitle").textContent = marca.nombre;
-    $("lockSub").textContent = "Escribe tu contraseña para ver tus datos.";
+    $("lockSub").textContent = "Escribe tu clave para ver tus datos.";
     $("lockInput").value = "";
     $("lockErr").textContent = "";
     $("lockScreen").classList.remove("hidden");
@@ -1184,7 +1343,7 @@
 
   function renderLockPanel() {
     var activo = !!ajustes.clave;
-    $("btnLockSave").textContent = activo ? "Cambiar contraseña" : "Activar contraseña";
+    $("btnLockSave").textContent = activo ? "Cambiar clave" : "Activar bloqueo";
     $("btnLockRemove").classList.toggle("hidden", !activo);
     $("lockPass").value = "";
     $("lockPass2").value = "";
@@ -1201,16 +1360,45 @@
     renderTabla();
   }
 
+  function actualizarCamposTipo() {
+    var tipo = $("tipo").value;
+    var metodo = $("metodo");
+    var actual = metodo.value;
+    var opciones = tipo === "gasto"
+      ? [["cuenta", "Cuenta / débito"], ["efectivo", "Efectivo"], ["credito", "Tarjeta de crédito"]]
+      : (tipo === "ingreso" || tipo === "pago_tarjeta")
+        ? [["cuenta", "Cuenta / débito"], ["efectivo", "Efectivo"]]
+        : [["cuenta", "Cuenta / débito"]];
+    metodo.innerHTML = opciones.map(function (o) {
+      return '<option value="' + o[0] + '">' + o[1] + '</option>';
+    }).join("");
+    metodo.value = opciones.some(function (o) { return o[0] === actual; }) ? actual : "cuenta";
+    metodo.disabled = tipo === "retiro" || tipo === "ajuste";
+    $("metodoField").classList.toggle("hidden", tipo === "ajuste" || tipo === "retiro");
+    $("destinoField").classList.toggle("hidden", tipo !== "ajuste");
+    $("monto").setAttribute("inputmode", tipo === "ajuste" ? "text" : (marca.decimales === 0 ? "numeric" : "decimal"));
+    $("monto").placeholder = tipo === "ajuste" ? "-50 (restar) o 50 (sumar)" : (marca.decimales === 0 ? "0" : "0,00");
+  }
+
+  function renderIniciales() {
+    $("initialCuenta").value = ajustes.saldoInicialCuenta ? String(ajustes.saldoInicialCuenta) : "";
+    $("initialEfectivo").value = ajustes.saldoInicialEfectivo ? String(ajustes.saldoInicialEfectivo) : "";
+  }
+
   function resetForm() {
     editingId = null;
     $("form").reset();
     $("fecha").value = toISO(new Date());
     $("tipo").value = "gasto";
+    actualizarCamposTipo();
     $("metodo").value = "cuenta";
+    $("destino").value = "cuenta";
     $("formTitle").textContent = "Nuevo movimiento";
     $("btnSave").textContent = "Agregar movimiento";
     $("btnCancel").classList.add("hidden");
   }
+
+  $("tipo").addEventListener("change", actualizarCamposTipo);
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1218,7 +1406,13 @@
     var monto = parseMonto($("monto").value);
     var fecha = $("fecha").value;
     if (!fecha) { toast("Elige una fecha"); return; }
-    if (isNaN(monto) || monto <= 0) { toast("El monto debe ser mayor a 0"); return; }
+    if (isNaN(monto)) { toast("Escribe un monto válido"); return; }
+    if (tipo === "ajuste") {
+      if (monto === 0) { toast("El ajuste no puede ser 0"); return; }
+    } else if (monto <= 0) {
+      toast("El monto debe ser mayor a 0");
+      return;
+    }
     if (marca.decimales === 0) monto = Math.round(monto);
 
     var data = {
@@ -1226,6 +1420,7 @@
       tipo: tipo,
       monto: Math.round(monto * 100) / 100,
       metodo: $("metodo").value,
+      destino: $("destino").value === "efectivo" ? "efectivo" : "cuenta",
       categoria: $("categoria").value.trim(),
       detalle: $("detalle").value.trim()
     };
@@ -1289,6 +1484,7 @@
       var hoy = new Date();
       monto = balancePeriodo(movimientos.filter(function (m) { return enRango(m, rangoMes(hoy)); }));
       if (monto <= 0) { toast("Este mes no tienes ahorro (balance) para abonar"); return; }
+      if (!confirm("¿Abonar " + money(monto) + " a \"" + g.nombre + "\"?\n\nSi ya abonaste este mes, se sumará otra vez.")) return;
     } else {
       var input = document.querySelector('[data-goal-amount="' + id + '"]');
       monto = parseMonto(input ? input.value : "");
@@ -1311,6 +1507,21 @@
     toast(ajustes.presupuestoEfectivo === null ? "Presupuesto de efectivo desactivado" : "Presupuesto de efectivo guardado");
   });
 
+  $("initialForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var cTxt = $("initialCuenta").value.trim();
+    var efTxt = $("initialEfectivo").value.trim();
+    var c = cTxt ? parseMonto(cTxt) : 0;
+    var ef = efTxt ? parseMonto(efTxt) : 0;
+    if (isNaN(c) || isNaN(ef)) { toast("Escribe montos válidos (puedes dejar 0)"); return; }
+    ajustes.saldoInicialCuenta = redondear(c);
+    ajustes.saldoInicialEfectivo = redondear(ef);
+    saveSettings();
+    renderAll();
+    renderIniciales();
+    toast("Saldos iniciales guardados");
+  });
+
   $("brandDecimals").addEventListener("change", function () {
     if (this.value === "0") $("brandThousands").value = ".";
     actualizarPreviewMarca();
@@ -1328,22 +1539,22 @@
 
   $("btnLockSave").addEventListener("click", function () {
     var p1 = $("lockPass").value, p2 = $("lockPass2").value;
-    if (p1.length < 4) { toast("La contraseña debe tener al menos 4 caracteres"); return; }
-    if (p1 !== p2) { toast("Las contraseñas no coinciden"); return; }
+    if (p1.length < 6) { toast("La clave debe tener al menos 6 caracteres"); return; }
+    if (p1 !== p2) { toast("Las claves no coinciden"); return; }
     var sal = generarSal();
     ajustes.clave = { sal: sal, hash: hashClave(p1, sal) };
     saveSettings();
     renderLockPanel();
-    toast("Contraseña activada");
+    toast("Bloqueo activado");
   });
 
   $("btnLockRemove").addEventListener("click", function () {
     if (!ajustes.clave) return;
-    if (!confirm("¿Quitar la contraseña? La app quedará sin protección.")) return;
+    if (!confirm("¿Quitar el bloqueo? La app quedará sin protección.")) return;
     ajustes.clave = null;
     saveSettings();
     renderLockPanel();
-    toast("Contraseña eliminada");
+    toast("Bloqueo eliminado");
   });
 
   $("lockForm").addEventListener("submit", function (e) {
@@ -1355,7 +1566,7 @@
       $("lockInput").value = "";
       $("lockErr").textContent = "";
     } else {
-      $("lockErr").textContent = "Contraseña incorrecta";
+      $("lockErr").textContent = "Clave incorrecta";
       $("lockInput").value = "";
       var box = $("lockScreen").querySelector(".lock-box");
       box.classList.remove("shake");
@@ -1396,7 +1607,7 @@
       app: "finanzas",
       version: 1,
       exportado: new Date().toISOString(),
-      ajustes: ajustes,
+      ajustes: Object.assign({}, ajustes, { clave: null }),
       movimientos: movimientos
     };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8;" });
@@ -1430,22 +1641,8 @@
       var lista = data && Array.isArray(data.movimientos) ? data.movimientos : (Array.isArray(data) ? data : null);
       if (!lista) { toast("El archivo no contiene movimientos"); return; }
 
-      var validos = lista.filter(function (m) {
-        return m && typeof m.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.fecha) &&
-          TIPO_LABEL[m.tipo] && !isNaN(Number(m.monto));
-      }).map(function (m) {
-        return {
-          id: m.id || uid(),
-          creado: m.creado || Date.now(),
-          fecha: m.fecha,
-          tipo: m.tipo,
-          monto: Math.abs(Number(m.monto)),
-          metodo: METODO_LABEL[m.metodo] ? m.metodo : "cuenta",
-          categoria: m.categoria || "",
-          detalle: m.detalle || ""
-        };
-      });
-
+      var validos = normalizarMovimientos(lista);
+      var descartados = Math.max(0, lista.length - validos.length);
       if (!validos.length) { toast("No se encontraron movimientos válidos"); return; }
 
       var modo = movimientos.length
@@ -1454,35 +1651,45 @@
 
       if (modo === true) {
         movimientos = validos;
-      } else {
-        var existentes = {};
-        movimientos.forEach(function (m) {
-          existentes[m.fecha + "|" + m.tipo + "|" + m.monto + "|" + (m.detalle || "") + "|" + (m.categoria || "")] = true;
-        });
-        var agregados = 0;
-        validos.forEach(function (m) {
-          var k = m.fecha + "|" + m.tipo + "|" + m.monto + "|" + (m.detalle || "") + "|" + (m.categoria || "");
-          if (!existentes[k]) { existentes[k] = true; movimientos.push(m); agregados++; }
-        });
-        toast("Fusionados " + agregados + " movimientos nuevos");
-      }
-
-      if (data.ajustes && typeof data.ajustes === "object") {
-        if (data.ajustes.marca) ajustes.marca = data.ajustes.marca;
-        if (typeof data.ajustes.presupuestoEfectivo === "number") ajustes.presupuestoEfectivo = data.ajustes.presupuestoEfectivo;
-        if (typeof data.ajustes.inicioSemana === "number") ajustes.inicioSemana = data.ajustes.inicioSemana;
-        if (Array.isArray(data.ajustes.metas)) ajustes.metas = data.ajustes.metas;
-        if (typeof data.ajustes.ultimoRespaldo === "string") ajustes.ultimoRespaldo = data.ajustes.ultimoRespaldo;
-        if (data.ajustes.clave && typeof data.ajustes.clave.hash === "string") ajustes.clave = data.ajustes.clave;
-        marca = Object.assign({}, MARCA_DEFAULT, ajustes.marca || {});
+        if (data && data.ajustes && typeof data.ajustes === "object") {
+          var a = data.ajustes;
+          if (a.marca) ajustes.marca = marcaSegura(a.marca);
+          if (typeof a.presupuestoEfectivo === "number" && isFinite(a.presupuestoEfectivo) && a.presupuestoEfectivo > 0) {
+            ajustes.presupuestoEfectivo = redondear(a.presupuestoEfectivo);
+          }
+          if (typeof a.inicioSemana === "number" && a.inicioSemana >= 0 && a.inicioSemana <= 6) {
+            ajustes.inicioSemana = Math.floor(a.inicioSemana);
+          }
+          if (Array.isArray(a.metas)) ajustes.metas = a.metas.map(normalizarMeta).filter(Boolean);
+          if (typeof a.saldoInicialCuenta === "number" && isFinite(a.saldoInicialCuenta)) {
+            ajustes.saldoInicialCuenta = redondear(a.saldoInicialCuenta);
+          }
+          if (typeof a.saldoInicialEfectivo === "number" && isFinite(a.saldoInicialEfectivo)) {
+            ajustes.saldoInicialEfectivo = redondear(a.saldoInicialEfectivo);
+          }
+          // La contraseña del respaldo NO se restaura: evita quedar bloqueado con una clave desconocida.
+        }
+        ajustes.marca = marcaSegura(ajustes.marca);
+        marca = ajustes.marca;
         saveSettings();
         aplicarMarca();
+        aplicarFormatoInputs();
+        cargarFormMarca();
+        toast("Respaldo restaurado: " + movimientos.length + " movimientos" + (descartados ? " · " + descartados + " omitidos" : ""));
+      } else {
+        var existentes = {};
+        movimientos.forEach(function (m) { existentes[m.id] = true; });
+        var agregados = 0;
+        validos.forEach(function (m) {
+          if (!existentes[m.id]) { existentes[m.id] = true; movimientos.push(m); agregados++; }
+        });
+        toast("Fusionados " + agregados + " movimientos nuevos" + (descartados ? " · " + descartados + " omitidos" : ""));
       }
 
       save();
       resetForm();
       renderAll();
-      if (modo === true) toast("Respaldo restaurado: " + movimientos.length + " movimientos");
+      renderIniciales();
     };
     reader.readAsText(file);
   });
@@ -1495,8 +1702,10 @@
       editingId = m.id;
       $("fecha").value = m.fecha;
       $("tipo").value = m.tipo;
+      actualizarCamposTipo();
       $("monto").value = m.monto;
       $("metodo").value = m.metodo || "cuenta";
+      $("destino").value = m.destino === "efectivo" ? "efectivo" : "cuenta";
       $("categoria").value = m.categoria || "";
       $("detalle").value = m.detalle || "";
       $("formTitle").textContent = "Editar movimiento";
@@ -1530,17 +1739,24 @@
 
   $("btnExport").addEventListener("click", function () {
     if (!movimientos.length) { toast("No hay movimientos para exportar"); return; }
-    var rows = [["Fecha", "Tipo", "Monto", "Forma de pago", "Categoría", "Detalle", "Saldo acumulado"]];
-    var acum = 0;
+    var rows = [["Fecha", "Tipo", "Monto", "Forma de pago", "Aplica a", "Categoría", "Detalle", "Saldo cuenta"]];
+    var acum = Number(ajustes.saldoInicialCuenta) || 0;
     var dec = marca.decimales === 0 ? 0 : 2;
     ordenados().forEach(function (m) {
       acum += efectoSaldo(m);
+      var metodo = m.tipo === "ajuste" ? ""
+        : m.tipo === "ingreso" ? (m.metodo === "efectivo" ? "Efectivo" : "Cuenta")
+        : (METODO_LABEL[m.metodo] || "");
+      var aplica = m.tipo === "ajuste" ? (m.destino === "efectivo" ? "Efectivo" : "Cuenta")
+        : (m.tipo === "ingreso" && m.metodo === "efectivo" ? "Efectivo" : "");
       rows.push([m.fecha, TIPO_LABEL[m.tipo], (Number(m.monto) || 0).toFixed(dec).replace(".", ","),
-        METODO_LABEL[m.metodo] || "", m.categoria || "", m.detalle || "", acum.toFixed(dec).replace(".", ",")]);
+        metodo, aplica, m.categoria || "", m.detalle || "", acum.toFixed(dec).replace(".", ",")]);
     });
     var csv = rows.map(function (r) {
-      return r.map(function (c) {
+      return r.map(function (c, i) {
         var s = String(c).replace(/"/g, '""');
+        // Evita que Excel interprete texto como fórmula (sin tocar fechas ni montos).
+        if (i >= 3 && i <= 6 && /^[=+\-@]/.test(s)) s = "'" + s;
         return /[",;\n]/.test(s) ? '"' + s + '"' : s;
       }).join(";");
     }).join("\r\n");
@@ -1557,18 +1773,19 @@
 
   $("btnReset").addEventListener("click", function () {
     if (!movimientos.length) { toast("No hay datos"); return; }
-    if (!confirm("¿Borrar TODOS los movimientos? Esta acción no se puede deshacer.")) return;
+    if (!confirm("¿Borrar TODOS los movimientos? Se conservan los saldos iniciales, las metas, el presupuesto y la marca. Esta acción no se puede deshacer.")) return;
     movimientos = [];
     save();
     resetForm();
     renderAll();
-    toast("Datos borrados");
+    toast("Movimientos borrados");
   });
 
   load();
   aplicarMarca();
   aplicarFormatoInputs();
   cargarFormMarca();
+  renderIniciales();
   resetForm();
   renderAll();
   bloquear();
@@ -1607,7 +1824,18 @@
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.register("sw.js").then(function (reg) {
+        reg.update().catch(function () {});
+        reg.addEventListener("updatefound", function () {
+          var nuevo = reg.installing;
+          if (!nuevo) return;
+          nuevo.addEventListener("statechange", function () {
+            if (nuevo.state === "installed" && navigator.serviceWorker.controller) {
+              toast("Hay una versión nueva. Cierra y vuelve a abrir la app para actualizarla.");
+            }
+          });
+        });
+      }).catch(function () {});
     });
   }
 })();
