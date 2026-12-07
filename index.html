@@ -60,6 +60,14 @@
   .warn-btn { background: rgba(245,185,66,.16); border-color: var(--amber); color: var(--amber); font-weight: 600; animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(245,185,66,.45); } 50% { box-shadow: 0 0 0 6px rgba(245,185,66,0); } }
   .btn.small { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .menu-toggle { display: none; }
+  .menu-toggle.warn { border-color: var(--amber); color: var(--amber); }
+  @media (max-width: 640px) {
+    .menu-toggle { display: inline-block; }
+    .header-actions { display: none; width: 100%; }
+    .header-actions.open { display: flex; }
+  }
 
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
   .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
@@ -156,9 +164,16 @@
   .goal .amt b { color: var(--text); }
   .goal .bar { margin: 8px 0 6px; }
   .goal .meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .goal .actions { display: flex; gap: 6px; margin-top: 8px; }
+  .goal .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .goal .actions.secondary { margin-top: 6px; }
   .goal .actions input { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13px; font-family: inherit; outline: none; }
   .goal.done { border-color: rgba(46,204,143,.5); }
+  .goal-form .actions { display: flex; gap: 8px; }
+  .goal-form .actions .btn { flex: 1; }
+
+  .onboarding { border-color: rgba(46,204,143,.4); margin-bottom: 16px; }
+  .onboarding ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+  .onboarding b { color: var(--text); }
 
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
   @media (max-width: 760px) { .charts { grid-template-columns: 1fr; } }
@@ -213,7 +228,8 @@
         <div class="sub" id="todayLabel"></div>
       </div>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <button class="btn menu-toggle" id="btnMenu" aria-expanded="false" aria-controls="headerActions">Ajustes</button>
+    <div class="header-actions" id="headerActions">
       <button class="btn" id="btnLock">Bloqueo</button>
       <button class="btn" id="btnBackup">Respaldo JSON</button>
       <button class="btn hidden warn-btn" id="btnBackupWarn" title="Han pasado más de 7 días desde tu último respaldo">Hacer respaldo</button>
@@ -225,6 +241,19 @@
       <button class="btn danger" id="btnReset">Borrar movimientos</button>
     </div>
   </header>
+
+  <section class="card onboarding hidden" id="onboarding">
+    <h2>Bienvenido a Mis Finanzas</h2>
+    <ol>
+      <li><b>Carga tus saldos iniciales</b> para que la app coincida con tu banco y tu efectivo.</li>
+      <li><b>Registra cada movimiento</b>: ingreso, gasto, retiro o pago de tarjeta.</li>
+      <li><b>Haz un respaldo</b> de vez en cuando: tus datos viven solo en este navegador.</li>
+    </ol>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn primary" id="btnOnboardingStart">Empezar</button>
+      <button class="btn" id="btnOnboardingClose">Ocultar</button>
+    </div>
+  </section>
 
   <div class="card hidden" id="lockPanel" style="margin-bottom:16px;">
     <h2>Bloqueo de pantalla</h2>
@@ -481,7 +510,10 @@
               <input type="text" id="goalMonthly" inputmode="numeric" autocomplete="off" placeholder="0">
             </div>
           </div>
-          <button type="submit" class="btn primary" style="width:100%">Agregar meta</button>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="goalSubmit">Agregar meta</button>
+            <button type="button" class="btn hidden" id="btnGoalCancel">Cancelar</button>
+          </div>
         </form>
       </div>
     </div>
@@ -562,8 +594,9 @@
   var STORAGE_KEY = "finanzas_movimientos_v1";
   var SETTINGS_KEY = "finanzas_ajustes_v1";
   var movimientos = [];
-  var ajustes = { marca: null, presupuestoEfectivo: null, inicioSemana: 1, metas: [], ultimoRespaldo: null, clave: null, saldoInicialCuenta: 0, saldoInicialEfectivo: 0 };
+  var ajustes = { marca: null, presupuestoEfectivo: null, inicioSemana: 1, metas: [], ultimoRespaldo: null, clave: null, saldoInicialCuenta: 0, saldoInicialEfectivo: 0, onboardingVisto: false };
   var editingId = null;
+  var editingGoalId = null;
   var currentView = "mes";
 
   var MARCA_DEFAULT = {
@@ -580,6 +613,8 @@
 
   var TIPO_LABEL = { ingreso: "Ingreso", retiro: "Retiro", gasto: "Gasto", pago_tarjeta: "Pago tarjeta", ajuste: "Ajuste" };
   var METODO_LABEL = { cuenta: "Cuenta", efectivo: "Efectivo", credito: "Crédito" };
+  var CATEGORIAS = ["Sueldo", "Ventas", "Comida", "Supermercado", "Transporte", "Servicios", "Renta", "Salud", "Ocio", "Otros"];
+  var CATEGORIAS_ALIAS = { "super": "Supermercado", "súper": "Supermercado", "super mercado": "Supermercado" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -623,6 +658,16 @@
     return d.getFullYear() === Number(p[0]) && d.getMonth() === Number(p[1]) - 1 && d.getDate() === Number(p[2]);
   }
 
+  function normalizarCategoria(txt) {
+    var s = String(txt == null ? "" : txt).replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!s) return "";
+    var low = s.toLowerCase();
+    var canon = CATEGORIAS.filter(function (c) { return c.toLowerCase() === low; })[0];
+    if (canon) return canon;
+    if (CATEGORIAS_ALIAS[low]) return CATEGORIAS_ALIAS[low];
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
   function normalizarMovimiento(m) {
     if (!m || typeof m !== "object") return null;
     var tipo = TIPO_LABEL[m.tipo] ? m.tipo : null;
@@ -643,7 +688,7 @@
       monto: redondear(monto),
       metodo: metodo,
       destino: m.destino === "efectivo" ? "efectivo" : "cuenta",
-      categoria: typeof m.categoria === "string" ? m.categoria.slice(0, 80) : "",
+      categoria: normalizarCategoria(m.categoria),
       detalle: typeof m.detalle === "string" ? m.detalle.slice(0, 300) : ""
     };
   }
@@ -655,12 +700,14 @@
     if (!nombre || !isFinite(objetivo) || objetivo <= 0) return null;
     var mensual = Number(g.mensual);
     var ahorrado = Number(g.ahorrado);
+    var ultimoAbono = typeof g.ultimoAbonoMes === "string" && /^\d{4}-\d{2}$/.test(g.ultimoAbonoMes) ? g.ultimoAbonoMes : "";
     return {
       id: idSeguro(g.id),
       nombre: nombre,
       objetivo: redondear(objetivo),
       mensual: isFinite(mensual) && mensual > 0 ? redondear(mensual) : 0,
-      ahorrado: isFinite(ahorrado) && ahorrado > 0 ? redondear(ahorrado) : 0
+      ahorrado: isFinite(ahorrado) && ahorrado > 0 ? redondear(ahorrado) : 0,
+      ultimoAbonoMes: ultimoAbono
     };
   }
 
@@ -717,6 +764,7 @@
         if (typeof s.saldoInicialEfectivo === "number" && isFinite(s.saldoInicialEfectivo)) {
           ajustes.saldoInicialEfectivo = redondear(s.saldoInicialEfectivo);
         }
+        if (s.onboardingVisto === true) ajustes.onboardingVisto = true;
       }
     } catch (e) { /* ajustes por defecto */ }
     marca = marcaSegura(ajustes.marca);
@@ -1073,10 +1121,12 @@
     var total = lista.reduce(function (s, m) { return s + Number(m.monto); }, 0);
     var porCat = {};
     lista.forEach(function (m) {
-      var c = (m.categoria || "").trim() || "Sin categoría";
-      porCat[c] = (porCat[c] || 0) + Number(m.monto);
+      var nombre = normalizarCategoria(m.categoria) || "Sin categoría";
+      var clave = nombre.toLowerCase();
+      if (!porCat[clave]) porCat[clave] = { cat: nombre, total: 0 };
+      porCat[clave].total += Number(m.monto);
     });
-    var arr = Object.keys(porCat).map(function (k) { return { cat: k, total: porCat[k] }; })
+    var arr = Object.keys(porCat).map(function (k) { return porCat[k]; })
       .sort(function (a, b) { return b.total - a.total; });
 
     var labels = { mes: "este mes", semana: "esta semana", mesAnterior: "mes anterior", todo: "todo" };
@@ -1156,10 +1206,13 @@
     }).join("");
   }
 
+  function mesActualIso() { return toISO(new Date()).slice(0, 7); }
+
   function renderMetas() {
     var hoy = new Date();
     var mes = rangoMes(hoy);
     var ahorroMes = balancePeriodo(movimientos.filter(function (m) { return enRango(m, mes); }));
+    var abonadoEsteMes = mesActualIso();
     var box = $("goalsList");
 
     if (!ajustes.metas.length) {
@@ -1185,18 +1238,40 @@
           ? "Faltan " + money(falta) + " · a " + money(mensual) + "/mes terminas en <b>" + fechaFin + "</b>"
           : "Faltan " + money(falta) + " · define un ahorro mensual para ver la fecha";
       var color = falta <= 0 ? "var(--green)" : "linear-gradient(90deg, var(--blue), var(--green))";
+      var yaAbono = g.ultimoAbonoMes === abonadoEsteMes;
       return '<div class="goal' + (falta <= 0 ? " done" : "") + '">' +
         '<div class="top"><span class="name">' + escapeHtml(g.nombre) + '</span>' +
         '<span class="amt"><b>' + money(ahorrado) + '</b> / ' + money(objetivo) + '</span></div>' +
         '<div class="bar"><div style="width:' + pct.toFixed(1) + '%; background:' + color + ';"></div></div>' +
         '<div class="meta"><span>' + pct.toFixed(0) + '%</span><span>' + estado + '</span></div>' +
         '<div class="actions">' +
-          '<input type="text" inputmode="numeric" autocomplete="off" placeholder="Monto a abonar" data-goal-amount="' + escapeHtml(g.id) + '">' +
+          '<input type="text" inputmode="numeric" autocomplete="off" placeholder="Monto" data-goal-amount="' + escapeHtml(g.id) + '">' +
           '<button class="btn small primary" data-goal-add="' + escapeHtml(g.id) + '">Abonar</button>' +
-          '<button class="btn small" data-goal-mes="' + escapeHtml(g.id) + '" title="Abonar el ahorro del mes (' + money(ahorroMes) + ')">+ Mes</button>' +
-          '<button class="btn small danger" data-goal-del="' + escapeHtml(g.id) + '">✕</button>' +
+          '<button class="btn small" data-goal-withdraw="' + escapeHtml(g.id) + '">Retirar</button>' +
+        '</div>' +
+        '<div class="actions secondary">' +
+          '<button class="btn small" data-goal-mes="' + escapeHtml(g.id) + '"' + (yaAbono ? " disabled" : "") +
+            ' title="' + (yaAbono ? "Ya abonaste el ahorro de este mes a esta meta" : "Abonar el ahorro del mes (" + money(ahorroMes) + ")") + '">' +
+            (yaAbono ? "Ya abonaste este mes" : "+ Mes") + '</button>' +
+          '<button class="btn small" data-goal-edit="' + escapeHtml(g.id) + '">Editar</button>' +
+          '<button class="btn small danger" data-goal-del="' + escapeHtml(g.id) + '">Eliminar</button>' +
         '</div>' +
         '</div>';
+    }).join("");
+  }
+
+  function renderCatDatalist() {
+    var lista = CATEGORIAS.slice();
+    var vistos = {};
+    lista.forEach(function (c) { vistos[c.toLowerCase()] = true; });
+    movimientos.slice().sort(function (a, b) { return (Number(a.creado) || 0) - (Number(b.creado) || 0); }).forEach(function (m) {
+      var c = normalizarCategoria(m.categoria);
+      if (!c || vistos[c.toLowerCase()]) return;
+      vistos[c.toLowerCase()] = true;
+      lista.push(c);
+    });
+    $("catList").innerHTML = lista.map(function (c) {
+      return '<option value="' + escapeHtml(c) + '"></option>';
     }).join("");
   }
 
@@ -1295,13 +1370,15 @@
 
   function renderAvisoRespaldo() {
     var btn = $("btnBackupWarn");
-    if (!movimientos.length) { btn.classList.add("hidden"); return; }
+    var menu = $("btnMenu");
+    if (!movimientos.length) { btn.classList.add("hidden"); menu.classList.remove("warn"); return; }
     var dias = null;
     if (ajustes.ultimoRespaldo) {
       dias = Math.floor((Date.now() - new Date(ajustes.ultimoRespaldo).getTime()) / 86400000);
     }
     var avisar = ajustes.ultimoRespaldo ? dias >= 7 : true;
     btn.classList.toggle("hidden", !avisar);
+    menu.classList.toggle("warn", avisar);
     if (avisar) {
       btn.textContent = ajustes.ultimoRespaldo ? "Respaldo pendiente (" + dias + " días)" : "Hacer tu primer respaldo";
       btn.title = ajustes.ultimoRespaldo
@@ -1349,7 +1426,13 @@
     $("lockPass2").value = "";
   }
 
+  function renderOnboarding() {
+    var ver = !ajustes.onboardingVisto && !movimientos.length;
+    $("onboarding").classList.toggle("hidden", !ver);
+  }
+
   function renderAll() {
+    renderOnboarding();
     renderKPIs();
     renderEfectivo();
     renderMetas();
@@ -1357,6 +1440,7 @@
     renderAvisoRespaldo();
     renderPeriodos();
     renderCategorias();
+    renderCatDatalist();
     renderTabla();
   }
 
@@ -1399,6 +1483,9 @@
   }
 
   $("tipo").addEventListener("change", actualizarCamposTipo);
+  $("categoria").addEventListener("blur", function () {
+    this.value = normalizarCategoria(this.value);
+  });
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1421,7 +1508,7 @@
       monto: Math.round(monto * 100) / 100,
       metodo: $("metodo").value,
       destino: $("destino").value === "efectivo" ? "efectivo" : "cuenta",
-      categoria: $("categoria").value.trim(),
+      categoria: normalizarCategoria($("categoria").value),
       detalle: $("detalle").value.trim()
     };
 
@@ -1443,6 +1530,13 @@
 
   $("btnCancel").addEventListener("click", resetForm);
 
+  function resetGoalForm() {
+    editingGoalId = null;
+    $("goalForm").reset();
+    $("goalSubmit").textContent = "Agregar meta";
+    $("btnGoalCancel").classList.add("hidden");
+  }
+
   $("goalForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var nombre = $("goalName").value.trim();
@@ -1450,47 +1544,99 @@
     var mensual = parseMonto($("goalMonthly").value);
     if (!nombre) { toast("Ponle un nombre a la meta"); return; }
     if (isNaN(objetivo) || objetivo <= 0) { toast("El monto objetivo debe ser mayor a 0"); return; }
+    var datos = {
+      nombre: nombre.slice(0, 40),
+      objetivo: redondear(objetivo),
+      mensual: isNaN(mensual) || mensual <= 0 ? 0 : redondear(mensual)
+    };
+    if (editingGoalId) {
+      var meta = ajustes.metas.filter(function (x) { return x.id === editingGoalId; })[0];
+      if (!meta) { resetGoalForm(); toast("Esa meta ya no existe"); return; }
+      meta.nombre = datos.nombre;
+      meta.objetivo = datos.objetivo;
+      meta.mensual = datos.mensual;
+      saveSettings();
+      resetGoalForm();
+      renderMetas();
+      toast("Meta actualizada");
+      return;
+    }
     ajustes.metas.push({
       id: uid(),
-      nombre: nombre,
-      objetivo: Math.round(objetivo * 100) / 100,
-      mensual: isNaN(mensual) || mensual <= 0 ? 0 : Math.round(mensual * 100) / 100,
-      ahorrado: 0
+      nombre: datos.nombre,
+      objetivo: datos.objetivo,
+      mensual: datos.mensual,
+      ahorrado: 0,
+      ultimoAbonoMes: ""
     });
     saveSettings();
-    $("goalForm").reset();
+    resetGoalForm();
     renderMetas();
     toast("Meta creada");
   });
 
+  $("btnGoalCancel").addEventListener("click", resetGoalForm);
+
   $("goalsList").addEventListener("click", function (e) {
     var t = e.target;
-    var id = t.dataset.goalAdd || t.dataset.goalMes || t.dataset.goalDel;
+    var id = t.dataset.goalAdd || t.dataset.goalMes || t.dataset.goalDel || t.dataset.goalWithdraw || t.dataset.goalEdit;
     if (!id) return;
     var g = ajustes.metas.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
 
+    if (t.dataset.goalEdit) {
+      editingGoalId = id;
+      $("goalName").value = g.nombre;
+      $("goalTarget").value = String(g.objetivo);
+      $("goalMonthly").value = g.mensual ? String(g.mensual) : "";
+      $("goalSubmit").textContent = "Guardar cambios";
+      $("btnGoalCancel").classList.remove("hidden");
+      $("goalForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("goalName").focus({ preventScroll: true });
+      return;
+    }
+
     if (t.dataset.goalDel) {
       if (!confirm("¿Eliminar la meta \"" + g.nombre + "\"?")) return;
       ajustes.metas = ajustes.metas.filter(function (x) { return x.id !== id; });
+      if (editingGoalId === id) resetGoalForm();
       saveSettings();
       renderMetas();
       toast("Meta eliminada");
       return;
     }
 
+    if (t.dataset.goalWithdraw) {
+      var inputR = document.querySelector('[data-goal-amount="' + id + '"]');
+      var retiro = parseMonto(inputR ? inputR.value : "");
+      if (isNaN(retiro) || retiro <= 0) { toast("Escribe el monto a retirar"); return; }
+      var disponible = Number(g.ahorrado) || 0;
+      if (retiro > disponible) { toast("No puedes retirar más de lo ahorrado (" + money(disponible) + ")"); return; }
+      if (!confirm("¿Retirar " + money(retiro) + " de \"" + g.nombre + "\"?")) return;
+      g.ahorrado = redondear(disponible - retiro);
+      saveSettings();
+      renderMetas();
+      toast("Retiraste " + money(retiro) + " de \"" + g.nombre + "\"");
+      return;
+    }
+
     var monto;
     if (t.dataset.goalMes) {
+      if (g.ultimoAbonoMes === mesActualIso()) {
+        toast("Ya abonaste el ahorro de este mes a esta meta. Usa Abonar para sumar otro monto.");
+        return;
+      }
       var hoy = new Date();
       monto = balancePeriodo(movimientos.filter(function (m) { return enRango(m, rangoMes(hoy)); }));
       if (monto <= 0) { toast("Este mes no tienes ahorro (balance) para abonar"); return; }
-      if (!confirm("¿Abonar " + money(monto) + " a \"" + g.nombre + "\"?\n\nSi ya abonaste este mes, se sumará otra vez.")) return;
+      if (!confirm("¿Abonar " + money(monto) + " a \"" + g.nombre + "\"?")) return;
     } else {
       var input = document.querySelector('[data-goal-amount="' + id + '"]');
       monto = parseMonto(input ? input.value : "");
       if (isNaN(monto) || monto <= 0) { toast("Escribe un monto a abonar"); return; }
     }
     g.ahorrado = Math.round(((Number(g.ahorrado) || 0) + monto) * 100) / 100;
+    if (t.dataset.goalMes) g.ultimoAbonoMes = mesActualIso();
     saveSettings();
     renderMetas();
     toast("Abonaste " + money(monto) + " a \"" + g.nombre + "\"");
@@ -1535,6 +1681,33 @@
     var p = $("lockPanel");
     p.classList.toggle("hidden");
     if (!p.classList.contains("hidden")) renderLockPanel();
+  });
+
+  function cerrarOnboarding() {
+    ajustes.onboardingVisto = true;
+    saveSettings();
+    $("onboarding").classList.add("hidden");
+  }
+
+  $("btnOnboardingStart").addEventListener("click", function () {
+    cerrarOnboarding();
+    $("initialCuenta").focus();
+    $("initialCuenta").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  $("btnOnboardingClose").addEventListener("click", cerrarOnboarding);
+
+  $("btnMenu").addEventListener("click", function () {
+    var abierto = $("headerActions").classList.toggle("open");
+    this.setAttribute("aria-expanded", abierto ? "true" : "false");
+  });
+
+  $("headerActions").addEventListener("click", function (e) {
+    if (e.target.tagName !== "BUTTON") return;
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      this.classList.remove("open");
+      $("btnMenu").setAttribute("aria-expanded", "false");
+    }
   });
 
   $("btnLockSave").addEventListener("click", function () {
@@ -1667,6 +1840,7 @@
           if (typeof a.saldoInicialEfectivo === "number" && isFinite(a.saldoInicialEfectivo)) {
             ajustes.saldoInicialEfectivo = redondear(a.saldoInicialEfectivo);
           }
+          if (a.onboardingVisto === true) ajustes.onboardingVisto = true;
           // La contraseña del respaldo NO se restaura: evita quedar bloqueado con una clave desconocida.
         }
         ajustes.marca = marcaSegura(ajustes.marca);
